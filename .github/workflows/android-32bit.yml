@@ -1,45 +1,25 @@
-name: Android 32-bit (armeabi-v7a)
-
-on:
-  workflow_dispatch:
-  push:
-    branches: [ main ]
-
-permissions:
-  contents: read
-
-jobs:
-  build-apk-32bit:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v5
-
-      - name: Install build tools
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            build-essential cmake ninja-build git curl unzip
-
-      - name: Set up Java and Android SDK/NDK
-        uses: android-actions/setup-android@v3
+      - name: Set up Java
+        uses: actions/setup-java@v4
         with:
-          ndk-version: "27.1.12297006"
-          build-tools-version: "34.0.0"
-          api-level: "29"
+          distribution: temurin
+          java-version: "17"
 
-      - name: Fetch SDL2 source for Android
+      - name: Set up Android SDK & NDK
         run: |
-          mkdir -p third_party
-          curl -fsSL -o /tmp/sdl2.tar.gz https://github.com/libsdl-org/SDL/releases/download/release-2.30.10/SDL2-2.30.10.tar.gz
-          tar -xzf /tmp/sdl2.tar.gz -C third_party
-          mv third_party/SDL2-2.30.10 third_party/SDL2
+          set -e
+          ANDROID_HOME="$HOME/android-sdk"
+          mkdir -p "$ANDROID_HOME/cmdline-tools"
+          curl -fsSL -o /tmp/cmdlinetools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+          unzip -q /tmp/cmdlinetools.zip -d "$ANDROID_HOME/cmdline-tools"
+          mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
 
-      - name: Build 32-bit APK
-        working-directory: android
-        run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" \
+            "platform-tools" \
+            "platforms;android-34" \
+            "build-tools;34.0.0" \
+            "ndk;27.1.12297006"
 
-      - name: Upload 32-bit APK artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: n-larged-xs-armeabi-v7a-debug
-          path: android/app/build/outputs/apk/debug/*.apk
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.1.12297006" >> "$GITHUB_ENV"
+          echo "$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
